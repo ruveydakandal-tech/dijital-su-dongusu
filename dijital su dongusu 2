@@ -1,0 +1,84 @@
+import matplotlib.pyplot as plt
+from ipywidgets import interact
+import ipywidgets as widgets
+import numpy as np
+
+def kapsamli_su_dongusu_simulasyonu(
+    sicaklik=25, 
+    yagis_miktari=10, 
+    gun_sayisi=15,
+    yuzey_suyu_baslangic=800,
+    atmosfer_suyu_baslangic=200,
+    yer_alti_suyu_baslangic=100,
+    buharlasma_orani_varsayilan=0.05,
+    yagis_transfer_orani=0.04,
+    sizma_orani=0.1,
+    yuzey_akisi_orani=0.08
+):
+    # Başlangıç değerleri
+    yuzey_suyu = yuzey_suyu_baslangic
+    atmosfer_suyu = atmosfer_suyu_baslangic
+    yer_alti_suyu = yer_alti_suyu_baslangic
+
+    # Listeleri başlat
+    gunler = list(range(gun_sayisi + 1))
+    yuzey_suyu_list = [yuzey_suyu]
+    atmosfer_suyu_list = [atmosfer_suyu]
+    yer_alti_suyu_list = [yer_alti_suyu]
+
+    for i in range(gun_sayisi):
+        # Buharlaşma oranını sıcaklığa göre ayarla
+        # Sıcaklık arttıkça buharlaşma oranı artar, 50 derece'de oran iki katına çıkar gibi bir model
+        buharlasma_orani_ayarlı = buharlasma_orani_varsayilan * (1 + sicaklik / 50)
+
+        # Buharlaşma (Yüzey suyundan atmosfere)
+        buharlasma = yuzey_suyu * buharlasma_orani_ayarlı
+
+        # Yağış (Atmosferden yüzey suyuna)
+        # yagis_miktari dışarıdan gelen toplam yağış miktarı gibi düşünülebilir
+        # Atmosferdeki su miktarına dışarıdan yağan yağışı ekle
+        atmosfer_suyu_gelen_yagis = atmosfer_suyu + yagis_miktari
+        yagis_aktarilan = atmosfer_suyu_gelen_yagis * yagis_transfer_orani
+        
+        # Geçici yüzey suyu güncellemesi (buharlaşma ve yağış sonrası)
+        temp_yuzey_suyu = yuzey_suyu - buharlasma + yagis_aktarilan
+
+        # Sızma (Yüzey suyundan yeraltı suyuna)
+        sizma = min(temp_yuzey_suyu * sizma_orani, temp_yuzey_suyu) # Sızmanın yüzey suyunu negatif yapmamasını sağla
+
+        # Yüzey akışı (Yüzey suyundan sisteme çıkış)
+        akistan_sonra_yuzey_suyu = temp_yuzey_suyu - sizma
+        yuzey_akisi = min(akistan_sonra_yuzey_suyu * yuzey_akisi_orani, akistan_sonra_yuzey_suyu) # Yüzey akışının yüzey suyunu negatif yapmamasını sağla
+
+        # Rezervuar güncellemeleri
+        atmosfer_suyu = atmosfer_suyu_gelen_yagis - yagis_aktarilan
+        yuzey_suyu = temp_yuzey_suyu - sizma - yuzey_akisi
+        yer_alti_suyu = yer_alti_suyu + sizma
+
+        # Negatif su miktarını önle
+        atmosfer_suyu = max(0, atmosfer_suyu)
+        yuzey_suyu = max(0, yuzey_suyu)
+        yer_alti_suyu = max(0, yer_alti_suyu)
+
+        yuzey_suyu_list.append(yuzey_suyu)
+        atmosfer_suyu_list.append(atmosfer_suyu)
+        yer_alti_suyu_list.append(yer_alti_suyu)
+
+    # Grafik Oluşturma
+    plt.figure(figsize=(12, 7))
+    plt.plot(gunler, yuzey_suyu_list, marker='o', color='blue', linewidth=2, label='Yüzey Suyu')
+    plt.plot(gunler, atmosfer_suyu_list, marker='o', color='green', linewidth=2, label='Atmosfer Suyu')
+    plt.plot(gunler, yer_alti_suyu_list, marker='o', color='brown', linewidth=2, linestyle='--', label='Yer Altı Suyu')
+    
+    plt.title("Kapsamlı Dijital Su Döngüsü Simülasyonu", fontsize=16)
+    plt.xlabel("Gün")
+    plt.ylabel("Su Miktarı (Litre)")
+    plt.legend()
+    plt.grid(True, alpha=0.3)
+    plt.show()
+
+print("Parametreleri değiştirerek su döngüsünü analiz edin:")
+interact(kapsamli_su_dongusu_simulasyonu,
+         sicaklik=widgets.IntSlider(min=0, max=50, step=1, value=25, description='Sıcaklık (°C):'),
+         yagis_miktari=widgets.IntSlider(min=0, max=50, step=1, value=10, description='Yağış Girişi (L):'),
+         gun_sayisi=widgets.IntSlider(min=5, max=50, step=1, value=15, description='Gözlem Süresi:'))
